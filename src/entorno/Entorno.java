@@ -8,6 +8,7 @@ import modelo.ControlRun;
 import modelo.Percepcion;
 import modelo.ResultadoAccion;
 import modelo.Reto;
+import com.google.gson.JsonObject;
 
 /** Acceso al mundo y estado percibido. No elige acciones ni contiene lógica JADE. */
 public abstract class Entorno {
@@ -78,14 +79,14 @@ public abstract class Entorno {
         if (!tieneSensor(sensor)) {
             throw new IllegalArgumentException("El reto no anuncia el sensor: " + sensor.getCodigo());
         }
-        Percepcion percepcion = cliente.leerSensor(runId, sensor.getCodigo());
+        Percepcion percepcion = cliente.leerSensor(runId, agentTypeId, sensor.getCodigo());
         if (!sensor.getCodigo().equals(percepcion.getSensorId())) {
             throw new IllegalStateException("El servidor devolvió otro sensor.");
         }
         actualizar(percepcion);
     }
 
-    protected final synchronized ResultadoAccion ejecutar(Accion accion)
+    protected final synchronized ResultadoAccion ejecutar(Accion accion, JsonObject request)
             throws IOException, InterruptedException {
         String runId = obtenerRunId();
         if (!estaActivo()) {
@@ -104,6 +105,11 @@ public abstract class Entorno {
         actualizarControl(resultado.getControl());
         accionIncierta = false;
         return resultado;
+    }
+    
+    protected final synchronized ResultadoAccion ejecutar(Accion accion)
+         throws IOException, InterruptedException {
+        return ejecutar(accion, null);
     }
 
     public final synchronized ControlRun consultarControl() throws IOException, InterruptedException {
@@ -133,6 +139,18 @@ public abstract class Entorno {
         }
         return ultimoControl.getRunId();
     }
+    
+    public final synchronized ControlRun crearRun(long runId) throws IOException, InterruptedException {
+       cliente.iniciarRun(runId);
+        return ultimoControl;
+    } //Para Santa
+    
+    public final synchronized ControlRun unirseARun(String runId) throws IOException, InterruptedException {
+        actualizarControl(cliente.consultarRun(runId));
+        return ultimoControl;
+    } //Para Rudolph y buscador
+    
+    
 
     protected final boolean tieneSensor(Sensor sensor) {
         return sensores.contains(sensor);
